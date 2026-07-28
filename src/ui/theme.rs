@@ -20,7 +20,7 @@ use eframe::egui::{self, FontData, FontDefinitions, FontFamily, Rounding, Stroke
 /// with a name that was never registered. So on a Windows install missing
 /// either file, skipping registration would crash on the first frame. Aliasing
 /// the name to the default proportional/monospace fonts keeps the "personal
-/// tool, system fonts acceptable" posture (design spec §5) honest.
+/// tool, system fonts acceptable" posture honest.
 pub fn load_fonts(ctx: &egui::Context) {
     fn load(fonts: &mut FontDefinitions, dir: &std::path::Path, key: &str, file: &str) -> bool {
         match std::fs::read(dir.join(file)) {

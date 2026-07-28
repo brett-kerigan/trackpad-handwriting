@@ -30,7 +30,7 @@ use std::sync::mpsc::Sender;
 /// One in-progress recording: which label/action a finished sample will be
 /// saved under, how many samples this session has already saved, the most
 /// recently finished-but-not-yet-saved gesture (if any), and any similarity
-/// advisory (design spec §D) computed for that pending gesture. Lives as
+/// advisory computed for that pending gesture. Lives as
 /// `ProductApp`'s `recording: Option<RecordingSession>` field; `None` means
 /// the record modal is closed and `RecordPane`'s tap is not open.
 pub struct RecordingSession {
@@ -119,8 +119,8 @@ const CELL_H: f32 = 150.0;
 /// tight now that tiles are small -- far more symbols visible per page (the
 /// user's set runs to ~27 letters) -- but the column count is now derived
 /// from the available width (see `grid_cols`) rather than hard-fixed, so a
-/// narrow window never shears/clips a last half-painted column (Brett hit
-/// this live 2026-07-21).
+/// narrow window never shears/clips a last half-painted column (observed on
+/// hardware).
 const TILE_MIN_W: f32 = 120.0;
 
 /// Height and font size shared by the tile's own two action buttons
@@ -348,9 +348,9 @@ fn start_recording(
 /// The toolbar row: a plain page title on the left and a right-aligned
 /// `N SYMBOLS` count -- no control here anymore. This used to also carry a
 /// second `+ Add Symbol` entry point (a button plus its own label field)
-/// into the same flow the "Add symbol" card below drives; Brett found the
-/// two side by side read as redundant/confusing ("weird + add symbol
-/// button... that's not a button, apparently"), so this consolidates to the
+/// into the same flow the "Add symbol" card below drives; in testing the two
+/// side by side read as redundant (the toolbar's bare label field did not
+/// look like part of a control), so this consolidates to the
 /// card as the ONE place to add a symbol (see `draw_add_symbol_card`) and
 /// leaves the toolbar purely informational.
 fn draw_toolbar(ui: &mut egui::Ui, rect: egui::Rect, symbol_count: usize) {
@@ -428,7 +428,8 @@ impl Default for AddSymbolDraft {
 /// `draw_toolbar`): the label field, the full `Action` editor (Text/Key/
 /// Chord), and a `Record` button gated on a non-empty label, each followed
 /// by a one-line plain-language explainer so the fields don't need outside
-/// context to make sense (Brett: "these fields still confuse me"). Sits
+/// context to make sense (without them, the label/action pair tested as the
+/// most confusing part of the page). Sits
 /// below the toolbar so setting a non-default action (a symbol whose action
 /// isn't just typing itself) doesn't require any UI beyond this page.
 #[allow(clippy::too_many_arguments)]
@@ -651,8 +652,8 @@ fn draw_training_health(
 /// label the way `paint::chamfer_button_sized` does, so arming the confirm
 /// can never grow the button. Before this fix, "SURE?" (wider than "DEL")
 /// pushed the button's right edge past the tile's own right edge and into
-/// the next column -- Brett hit this live 2026-07-22 (screenshots on the
-/// Task 5 brief). At the real 7-column tile width the two-button row was
+/// the next column -- observed on hardware.
+/// At the real 7-column tile width the two-button row was
 /// already tight even unarmed (`ADD SAMPLE` + a naturally-sized `DEL` used
 /// ~137px of a ~127px tile, just narrowly absorbed by the inter-tile gap);
 /// arming pushed the total to ~150px, which the gap could no longer hide.
@@ -901,7 +902,7 @@ fn record_modal(
 
     if let Some(gesture) = pane.poll() {
         if let Some(session) = recording.as_mut() {
-            // Non-blocking similarity advisory (design spec §D), computed
+            // Non-blocking similarity advisory, computed
             // against the full current sample set the same way the wizard
             // does -- purely informational, never gates the Save button
             // below.
@@ -973,7 +974,7 @@ fn record_modal(
             }
             col.add_space(12.0);
 
-            // Non-blocking similarity advisory (design spec §D) for the
+            // Non-blocking similarity advisory for the
             // pending gesture, shown as a wrapped amber note -- same wording
             // the wizard uses (`similarity::advisory_text`), never gating
             // Save below. A real egui `Label` (not raw `Painter::text`, which

@@ -291,7 +291,7 @@ fn recognition_card(
     }
 }
 
-/// The Profiles card (design spec §E): save the current setup under a name,
+/// The Profiles card: save the current setup under a name,
 /// load/delete a saved one, or launch the guided wizard. It is deliberately
 /// *inert* about the live template set -- every destructive op is handed back
 /// to `ProductApp` as a [`SettingsAction`] so the autosave-before-switch

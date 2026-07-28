@@ -162,8 +162,7 @@ pub fn draw_glow_dot(painter: &Painter, center: Pos2, radius: f32, color: Color3
 // the rail's status dot. `GLOW_PASSES`' 7px spread is tuned for the big hero
 // trace; on a 26px icon it swamps the ~1.5px strokes into an unreadable amber
 // blob (the "muddied, can't see anything" the active icon showed), so small
-// elements get this thinner ramp instead. Readability outranks style
-// (design spec §9).
+// elements get this thinner ramp instead. Readability outranks style.
 pub const ICON_GLOW_PASSES: [(f32, u8); 2] = [(2.6, 26), (1.6, 64)];
 
 pub fn draw_glow_closed_thin(painter: &Painter, points: &[Pos2], color: Color32, core_width: f32) {
@@ -641,7 +640,7 @@ pub fn key_cap(painter: &Painter, rect: Rect, label: &str, held: bool) {
 
 /// A chamfered slider: click/drag along the track sets `value`. Returns
 /// whether `value` changed this frame. The custom form control the config
-/// pages use in place of egui's rounded `Slider` (design spec §8). `id_salt`
+/// pages use in place of egui's rounded `Slider`. `id_salt`
 /// gives the widget a stable id so drag state survives across frames
 /// regardless of allocation order.
 pub fn chamfer_slider(ui: &mut Ui, id_salt: &str, value: &mut f32, range: RangeInclusive<f32>, label: &str) -> bool {
