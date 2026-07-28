@@ -74,6 +74,77 @@ pub fn is_enabled() -> bool {
     status == ERROR_SUCCESS
 }
 
+/// The command string currently registered under the Run value, or `None` if
+/// autostart is off (or the value is unreadable). Includes the surrounding
+/// quotes exactly as `set_enabled` wrote them.
+pub fn registered_command() -> Option<String> {
+    let key = open_run_key(KEY_QUERY_VALUE).ok()?;
+    // Size probe first (NULL data pointer): REG_SZ data is variable-length,
+    // and `RegGetValueW` reports the byte count -- including the terminator --
+    // through `pcbData` without writing anything.
+    let mut bytes: u32 = 0;
+    let status = unsafe {
+        RegGetValueW(key.0, PCWSTR::null(), VALUE_NAME, RRF_RT_REG_SZ, None, None, Some(&mut bytes))
+    };
+    if status != ERROR_SUCCESS || bytes == 0 {
+        return None;
+    }
+    let mut buf = vec![0u16; bytes as usize / 2 + 1];
+    let mut cap = bytes;
+    let status = unsafe {
+        RegGetValueW(
+            key.0,
+            PCWSTR::null(),
+            VALUE_NAME,
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr().cast()),
+            Some(&mut cap),
+        )
+    };
+    if status != ERROR_SUCCESS {
+        return None;
+    }
+    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    Some(String::from_utf16_lossy(&buf[..end]))
+}
+
+/// Re-point an enabled-but-stale autostart entry at this executable.
+///
+/// The Run value stores an absolute path, captured whenever the user last
+/// flipped the toggle. Renaming or moving the exe (this app's product binary
+/// was renamed `handwriting.exe` -> `trackpad-handwriting.exe` at v0.1.0)
+/// leaves that path pointing at the OLD location: Windows then either
+/// launches a stale binary that still happens to be there -- the failure mode
+/// that shipped, silently starting a pre-rename build every login -- or fails
+/// quietly once it's gone. Neither is visible in the Settings checkbox, which
+/// only asks whether the value exists.
+///
+/// So on every startup: if autostart is ON and the registered command isn't
+/// this exe, rewrite it. Returns `None` when nothing needed doing (off, or
+/// already correct), else the result of the rewrite. Case-insensitive compare
+/// -- Windows paths aren't case-sensitive, and a case-only difference would
+/// otherwise rewrite the value on every single launch.
+pub fn heal_stale_path() -> Option<Result<(), String>> {
+    let registered = registered_command()?;
+    let exe = std::env::current_exe().ok()?;
+    let want = format!("\"{}\"", exe.display());
+    if !needs_rewrite(&registered, &want) {
+        return None;
+    }
+    Some(set_enabled(true).map_err(|e| format!("stale autostart path '{registered}' -> '{want}': {e}")))
+}
+
+/// Whether a registered Run command should be rewritten to `want`. Split out
+/// from [`heal_stale_path`] so the decision is unit-testable without touching
+/// the real registry (the round-trip test below is `#[ignore]`d for that
+/// reason). Case- and surrounding-whitespace-insensitive: Windows paths aren't
+/// case-sensitive, and rewriting on a cosmetic-only difference would hit the
+/// registry on every launch forever.
+fn needs_rewrite(registered: &str, want: &str) -> bool {
+    !registered.trim().eq_ignore_ascii_case(want.trim())
+}
+
 /// Turn autostart on (write the Run value = quoted current exe path) or off
 /// (delete it). Deleting an already-absent value is treated as success
 /// (idempotent), matching `is_enabled`'s existence-only semantics.
@@ -100,6 +171,40 @@ pub fn set_enabled(on: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The rename that motivated `heal_stale_path`: an entry written before
+    /// the product exe became `trackpad-handwriting.exe` still names the old
+    /// binary, which stayed on disk and so kept launching every login.
+    #[test]
+    fn stale_path_from_the_exe_rename_is_rewritten() {
+        let old = r#""C:\proj\target\release\handwriting.exe""#;
+        let new = r#""C:\proj\target\release\trackpad-handwriting.exe""#;
+        assert!(needs_rewrite(old, new));
+    }
+
+    #[test]
+    fn matching_path_is_left_alone() {
+        let p = r#""C:\proj\target\release\trackpad-handwriting.exe""#;
+        assert!(!needs_rewrite(p, p));
+    }
+
+    /// Cosmetic-only differences must NOT trigger a rewrite, or the app would
+    /// write to the registry on every single launch.
+    #[test]
+    fn case_and_whitespace_differences_are_not_stale() {
+        let a = r#""C:\Proj\Target\Release\Trackpad-Handwriting.exe""#;
+        let b = r#""c:\proj\target\release\trackpad-handwriting.exe"  "#;
+        assert!(!needs_rewrite(a, b));
+    }
+
+    /// A moved (not renamed) exe is equally stale -- same directory-change
+    /// case a user hits by relocating the app after enabling autostart.
+    #[test]
+    fn moved_exe_is_stale() {
+        let old = r#""C:\old\dir\trackpad-handwriting.exe""#;
+        let new = r#""D:\Apps\trackpad-handwriting.exe""#;
+        assert!(needs_rewrite(old, new));
+    }
 
     /// Mutates the REAL registry (HKCU is per-user, no admin needed, but
     /// this is still live system state) — not run as part of the normal

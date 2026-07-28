@@ -36,6 +36,16 @@ fn main() -> eframe::Result<()> {
     // rotation scheme; nothing here needs the old contents preserved.
     logging::truncate_if_large();
 
+    // Re-point autostart if it still names an old exe path (see
+    // `autostart::heal_stale_path`). Best-effort and silent unless something
+    // actually changed: a failure here only means the next login starts the
+    // old path, which is exactly today's behavior.
+    match handwriting::autostart::heal_stale_path() {
+        None => {}
+        Some(Ok(())) => logging::log("autostart: re-pointed a stale Run entry at this exe"),
+        Some(Err(e)) => logging::log(&format!("autostart: couldn't re-point stale Run entry: {e}")),
+    }
+
     // Single-instance guard: a named kernel mutex only one process can
     // hold. Win32 `CreateMutex*` semantics: if a mutex with this name
     // already exists, the call still SUCCEEDS (opens a handle to the
