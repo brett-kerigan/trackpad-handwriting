@@ -1001,6 +1001,36 @@ mod product {
         }
     }
 
+    /// Densify a polyline through a centripetal-ish Catmull-Rom spline,
+    /// `per_seg` samples per input segment. Screenshot-harness only: it turns
+    /// the low-segment-count vector letterforms in `paint::letter_paths` into
+    /// the many closely-spaced points a real captured stroke has, so the
+    /// Dashboard preview's hero trace reads as ink rather than as a polygon.
+    /// Endpoints are duplicated for the first/last control points, so the
+    /// curve starts and ends exactly on the original path.
+    fn smooth_trace(pts: &[egui::Pos2], per_seg: usize) -> Vec<(f32, f32)> {
+        if pts.len() < 3 || per_seg == 0 {
+            return pts.iter().map(|p| (p.x, p.y)).collect();
+        }
+        let n = pts.len();
+        let mut out = Vec::with_capacity(n * per_seg + 1);
+        for i in 0..n - 1 {
+            let p0 = pts[i.saturating_sub(1)];
+            let (p1, p2) = (pts[i], pts[i + 1]);
+            let p3 = pts[(i + 2).min(n - 1)];
+            for s in 0..per_seg {
+                let t = s as f32 / per_seg as f32;
+                let (t2, t3) = (t * t, t * t * t);
+                let cr = |a: f32, b: f32, c: f32, d: f32| {
+                    0.5 * ((2.0 * b) + (-a + c) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2 + (-a + 3.0 * b - 3.0 * c + d) * t3)
+                };
+                out.push((cr(p0.x, p1.x, p2.x, p3.x), cr(p0.y, p1.y, p2.y, p3.y)));
+            }
+        }
+        out.push((pts[n - 1].x, pts[n - 1].y));
+        out
+    }
+
     /// Render one page (or the overlay) with representative sample data, for
     /// the `ui_probe` screenshot example. NOT used by the running app -- it
     /// exists so each migrated page produces a reviewable PNG without a live
@@ -1096,12 +1126,19 @@ mod product {
             } else {
                 None
             };
-        // A sample hero trace (the letter 'a' path) so the Dashboard preview
-        // shows real-looking ink instead of the honest-but-blank empty state.
-        let hero_trace: Vec<(f32, f32)> =
-            paint::letter_paths('a').iter().flat_map(|p| p.iter().map(|pt| (pt.x, pt.y))).collect();
+        // A sample hero trace so the Dashboard preview shows real-looking ink
+        // instead of the honest-but-blank empty state. Deliberately a letter
+        // whose `letter_paths` form is ONE continuous stroke ('e'): the live
+        // trace accumulates a single stroke at a time, so flattening a
+        // multi-stroke letter (an 'a' bowl + stem) would draw a connecting
+        // line the user never made and read as a low-poly vector glyph rather
+        // than ink. Densified through a Catmull-Rom pass because real captured
+        // ink is many closely-spaced samples, not a 20-segment polygon.
+        let hero_trace: Vec<(f32, f32)> = smooth_trace(&paint::letter_paths('e')[0], 8);
+        // Newest-first in the feed, so the leading chip is the same letter the
+        // hero trace shows.
         let sample_recent: Vec<(String, f32)> =
-            vec![("a".into(), 0.86), ("b".into(), 0.79), ("?".into(), 0.58), ("c".into(), 0.91), ("d".into(), 0.74)];
+            vec![("b".into(), 0.79), ("?".into(), 0.58), ("c".into(), 0.91), ("a".into(), 0.86), ("e".into(), 0.93)];
         // Synthetic saved-profile entries so the Settings Profiles card renders
         // a populated list without ever reading the real `%APPDATA%` profiles
         // dir (sample data only; never persisted, never loaded).
