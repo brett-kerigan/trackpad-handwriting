@@ -1,0 +1,28 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# Per-user config and recorded handwriting samples -- never product source,
+# never to be committed. The app itself now reads/writes these under
+# %APPDATA%\TrackpadHandwriting\ (see src/paths.rs), not here; any copy at
+# the repo root is a legacy/master backup snapshot, still never to be tracked.
+/config.ron
+/config.ron.tmp
+/user_templates.ron
+/user_templates.ron.tmp
+/user_templates.ron.corrupt.bak*
+
+# Internal planning/design notes and execution scratch -- kept locally, never
+# part of the published source tree.
+/.superpowers/
+/docs/superpowers/
+
+# Local AI-assistant settings -- per-machine, never product source.
+.claude/

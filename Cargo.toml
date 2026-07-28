@@ -1,0 +1,62 @@
+[package]
+name = "trackpad-handwriting"
+version = "0.1.0"
+edition = "2021"
+description = "Turn an Apple Magic Trackpad 2 into a Windows handwriting input method and game controller"
+license = "MIT"
+repository = "https://github.com/brett-kerigan/trackpad-handwriting"
+readme = "README.md"
+# Bin targets are explicit below so `cargo build --bins` produces exactly the
+# four product/dev binaries listed here, with stable names.
+autobins = false
+
+# The internal library keeps the short crate name so every `use handwriting::`
+# in bins/examples/tests stays as-is; only the package/product-exe carry the
+# full public name.
+[lib]
+name = "handwriting"
+path = "src/lib.rs"
+
+[[bin]]
+name = "trackpad-handwriting"
+path = "src/main.rs"
+
+[[bin]]
+name = "spike"
+path = "src/bin/spike.rs"
+
+[[bin]]
+name = "handwrite"
+path = "src/bin/handwrite.rs"
+
+[[bin]]
+name = "measure_hand"
+path = "src/bin/measure_hand.rs"
+
+[dependencies]
+eframe = "0.28"
+egui = "0.28"
+serde = { version = "1", features = ["derive"] }
+ron = "0.8"
+# Decodes the bundled `assets/icon.png` (taskbar/titlebar/tray icon) at
+# startup in `ui::load_icon` -- a real dependency, not dev-only, since that
+# call is reachable from the product binary.
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+  "Win32_Foundation",
+  "Win32_UI_Input",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_Graphics_Gdi",
+  "Win32_Devices_HumanInterfaceDevice",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_Security",
+]
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = "0.19"
